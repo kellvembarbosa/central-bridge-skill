@@ -228,19 +228,24 @@ só escolhe o plano pelo `slug`.
 Tela do produto → **Checkout e planos**:
 
 - **Conta que cobra (padrão)**: conta de gateway da Central que cria as
-  cobranças (hoje Woovi, Asaas e Stripe; qualquer conector com `createCharge` entra).
+  cobranças (hoje Woovi, Appmax, Asaas e Stripe; qualquer conector com `createCharge` entra).
   Na Stripe a cobrança é uma Checkout Session hospedada (`checkout_url`, sem
   `pix` inline): o comprador paga na página da Stripe (cartão, Pix ou boleto,
   conforme ativos na conta) e volta para a URL do produto. Cadastre no
   endpoint da Stripe os eventos `checkout.session.*` além dos de cobrança e
   assinatura.
+  Na **Appmax** (só avulso, BRL; `appmax.md`) o Pix vem inline (`pix`) quando o
+  produto envia `customer.phone` e `customer.ip`; cartão, boleto, ou Pix sem
+  esses dois, viram um link de pagamento hospedado (`checkout_url`, mínimo
+  R$ 5,00). A página da Appmax não volta sozinha para o produto: mantenha a tela
+  de retorno consultando `GET /api/v1/payments/{id}`.
 - **Planos**: slug, nome, preço em centavos (com preço riscado opcional),
   selo, benefícios, ordem, à venda ou não, e **gateway próprio** opcional
   (ex.: Pix avulso na Woovi e assinatura no cartão pelo Asaas).
 - `interval` + `interval_count` = quanto tempo **um pagamento** libera
   (`day`/`week`/`month`/`year`; `lifetime` = para sempre). `recurring: true` =
   o gateway cobra de novo a cada período (precisa de gateway com assinatura,
-  ex. Asaas ou Stripe no cartão; a Woovi só faz avulso).
+  ex. Asaas ou Stripe no cartão; a Woovi e a Appmax só fazem avulso).
 
 O mesmo pode ser feito pelo MCP (`create_product_plan`,
 `set_product_checkout_gateway`, `list_checkout_payments`…).
@@ -256,10 +261,14 @@ O mesmo pode ser feito pelo MCP (`create_product_plan`,
 Corpo do `POST /api/v1/payments`:
 
 ```
-{plan: "<slug>", customer: {name, email, document?}, product_user_ref: "<id do usuário no produto>",
+{plan: "<slug>", customer: {name, email, document?, phone?, ip?}, product_user_ref: "<id do usuário no produto>",
  method?: "pix"|"card"|"boleto"|null, tracking?: {chave: texto}}
 ```
 
+- `customer.phone` (com DDD) e `customer.ip` (IP do comprador visto pelo servidor
+  do produto) são opcionais e só vão para o gateway, nunca ficam guardados. A
+  Appmax exige os dois para criar o cliente: com eles o Pix sai inline; sem
+  eles a cobrança vira página hospedada.
 - `method` ausente/null = padrão do gateway (no Asaas o comprador escolhe na
   página hospedada). Método que o gateway não aceita → 502 `gateway_error`.
 - Mesma chave + mesmo corpo → mesma cobrança (200, `X-Idempotency-Replayed:
@@ -286,8 +295,11 @@ PaymentEvent  {id: "evt_…", type, occurred_at, payment: PaymentRecord,
                subscription: {status, current_period_end|null}|null}
 ```
 
+`pix.qr_code_image_url` pode ser uma URL `https` ou uma imagem `data:image/png;base64,…`
+(Appmax): use direto no `<img>` e não grave em coluna curta.
+
 `currency` do plano é a moeda da cobrança (`PaymentRecord.currency` igual).
-`USD`/`EUR` só com gateway que cobra nela (Stripe); Woovi e Asaas cobram só
+`USD`/`EUR` só com gateway que cobra nela (Stripe); Woovi, Appmax e Asaas cobram só
 `BRL`, e Pix só existe em `BRL`. O produto formata o preço pela moeda.
 
 `type`: `payment.paid` (grave o acesso até `payment.access_until`),

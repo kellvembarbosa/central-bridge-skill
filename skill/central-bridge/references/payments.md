@@ -19,6 +19,10 @@ to the Central only after confirmation.
 gatewayAccountId })`; the tool refuses providers that cannot create charges (Paddle,
    RevenueCat).
    - **Woovi**: Pix one-off, QR + copy-paste inline (`pix`).
+   - **Appmax**: one-off only, BRL. Pix inline (`pix`, QR as a `data:` image) when the
+     product sends `customer.phone` and `customer.ip`; card, boleto, or Pix without them, on
+     the Appmax hosted payment link (`checkout_url`, minimum R$ 5,00, no return URL: keep the
+     polling page open).
    - **Asaas**: Pix / card / boleto, one-off or recurring.
    - **Stripe**: hosted Checkout Session (`checkout_url`, `pix` is null): card, plus Pix or
      boleto when enabled in the Stripe account; recurring by card. The buyer returns to the
@@ -33,9 +37,9 @@ gatewayAccountId })`; the tool refuses providers that cannot create charges (Pad
 
 Ask for each plan: `slug` (stable, used by the product code), name, price in **cents**,
 `currency` (`BRL` default, `USD` or `EUR`; USD/EUR only on a gateway that charges in it,
-today Stripe; Woovi/Asaas and Pix are BRL only), optional `original_amount_cents`, badge, features, sort order, `interval` +
+today Stripe; Woovi/Appmax/Asaas and Pix are BRL only), optional `original_amount_cents`, badge, features, sort order, `interval` +
 `interval_count` (`lifetime` = forever), `recurring` (needs a gateway with subscriptions,
-Asaas or Stripe; Woovi is one-off only), optional per-plan gateway account.
+Asaas or Stripe; Woovi and Appmax are one-off only), optional per-plan gateway account.
 `list_product_plans` first; then `create_product_plan` / `update_product_plan`.
 
 Product side: read plans with `GET /api/v1/plans` (never hard-code prices; format each price by its plan `currency`, never a fixed `R$`), keep plan slugs
@@ -45,7 +49,10 @@ in code only as identifiers.
 
 1. User picks a plan → `POST /api/v1/payments` with `X-Idempotency-Key` (one key per purchase
    attempt; on `502 gateway_error` retry with a **new** key) and body
-   `{plan, customer: {name, email, document?}, product_user_ref, method?, tracking?}`.
+   `{plan, customer: {name, email, document?, phone?, ip?}, product_user_ref, method?, tracking?}`.
+   Send `phone` (with area code) and `ip` (the buyer IP your server sees) whenever the product
+   has them: on Appmax, Pix is only inline (`pix.copy_paste`) with both; without them, and for
+   card, the answer is a hosted `checkout_url`.
 2. Show `pix.copy_paste` / QR or redirect to `checkout_url`.
 3. Return page polls `GET /api/v1/payments/{id}` until `paid` / `expired` / `failed`.
 4. `payment_events` handler: `payment.paid` and `subscription.renewed` → store
