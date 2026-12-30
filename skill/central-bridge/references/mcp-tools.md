@@ -26,6 +26,7 @@ Writes (✎) need the owner's confirmation with the exact values first.
 | 6 | ✎ `retry_payment_event` | resend a failed event to the Bridge after fixing the handler |
 | 7 | `get_nfse_issuer` | NFS-e issuer configured? |
 | any | `list_short_links` (`productId`), `list_short_link_products` | short links the product created with `createShortLink` (contract §11) |
+| any | `list_product_emails` (`productId`, `status`) | e-mails the product sent with `sendEmail` and why one failed (contract §12) |
 | 9 | `check_product_bridge` | call `/health` now and refresh capabilities |
 | 9 | `search_product_users`, `get_product_user` | exercise `users_search` / `user_detail` |
 | any | `list_alerts`, `list_divergences` | problems the Central detected for the product |

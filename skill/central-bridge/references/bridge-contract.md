@@ -17,8 +17,8 @@ O contrato é compatível no fio com o `applu/central-bridge` 1.x do applu-gesto
 produto que já usa aquele pacote fala com esta Central sem mudar nada.
 
 A mesma assinatura serve no sentido contrário (produto → Central) para a **API
-de faturação** (§9), o **checkout da Central** (§10) e os **links curtos** (§11),
-e os pacotes trazem esse cliente (`CentralClient`).
+de faturação** (§9), o **checkout da Central** (§10), os **links curtos** (§11) e os
+**e-mails** (§12), e os pacotes trazem esse cliente (`CentralClient`).
 
 **A Central é dona do checkout, dos pagamentos e do prazo de acesso** (§10): o
 produto não guarda chave de gateway nenhuma e não faz conta de data. Ele lê os
@@ -218,6 +218,9 @@ timestamp, body, now, signature, expect` (`valid`, `timestamp_skew`,
 - `packages/bridge-test-vectors/short_link.json`: entrada camelCase do cliente →
   corpo no fio (`create_*`, `update_*`) e `ShortLink` no fio → forma camelCase
   (`link_wire` → `link_parsed`), §11.
+- `packages/bridge-test-vectors/email.json`: e-mail do cliente → corpo no fio
+  (`send_input` → `send_wire`; o anexo entra em bytes e sai em base64) e a resposta
+  (`email_wire` → `email_parsed`), §12.
 
 ## 9. API de faturação (produto → Central)
 
@@ -487,3 +490,40 @@ Erros: 422 `validation_failed` (com `fields`), 409 `address_taken` (final já
 usado: peça outro), 404 `not_found` (não existe ou é de outro produto), 502
 `links_error` (tente de novo) e 503 `links_unavailable` (a Central está sem
 servidor de links).
+
+## 12. E-mails (produto → Central)
+
+O produto escreve o e-mail e a Central envia, com a chave do serviço de e-mail que
+só ela tem. O remetente é o endereço da Central com o **nome do produto**. Rota
+assinada como §9; chame sempre do **servidor** do produto.
+
+Serve para mensagens que a pessoa pediu ou espera (entrega, recibo, link de acesso).
+Os avisos de cobrança já saem pela Central (§10.7): não os repita aqui.
+
+| Método | Rota             |                                                                  |
+| ------ | ---------------- | ---------------------------------------------------------------- |
+| POST   | `/api/v1/emails` | envia na hora; exige `X-Idempotency-Key` → 201 `{data: Email}`    |
+
+```
+{to, subject, html, text, reply_to?,
+ attachments?: [{filename: "relatorio.pdf", content: "<PDF em base64>"}]}
+
+Email {id (uuid), to, subject, status: "sent", sent_at}
+```
+
+- Um destinatário por e-mail. `subject` tem uma linha, até 200 caracteres. `html` vai
+  até 200 mil e `text` até 100 mil; os dois são obrigatórios.
+- `attachments`: até 3 arquivos PDF, 10 MB somados.
+- 201 quer dizer que o serviço de e-mail aceitou a mensagem. Não garante a chegada na
+  caixa de entrada.
+- **Quem tenta de novo é o produto**, com a mesma chave: a Central não guarda o corpo
+  nem os anexos, porque eles podem levar um link de acesso. Ponha o envio numa fila.
+- Mesma chave de um e-mail já enviado → 200 com `X-Idempotency-Replayed: true`, sem
+  enviar outra vez. Outro conteúdo → 409 `idempotency_conflict`. O conteúdo do anexo
+  não entra na comparação: um PDF gerado de novo nunca sai igual.
+- Na Central, `list_product_emails` (MCP) mostra destinatário, assunto, situação e o
+  motivo da falha.
+
+Erros: 422 `validation_failed` (com `fields`), 409 `idempotency_conflict`, 409
+`idempotency_in_progress` (a mesma chave está sendo enviada agora: tente de novo) e
+502 `email_failed` (não saiu: tente de novo com a mesma chave).
