@@ -24,12 +24,17 @@ gatewayAccountId })`; the tool refuses providers that cannot create charges (Pad
      the Appmax hosted payment link (`checkout_url`, minimum R$ 5,00, no return URL: keep the
      polling page open).
    - **Asaas**: Pix / card / boleto, one-off or recurring.
-   - **Stripe**: hosted Checkout Session (`checkout_url`, `pix` is null): card, plus Pix or
+   - **Stripe**: hosted Checkout Session (`checkout_url`, `pix` is null): card with Apple Pay
+     and Google Pay (shown by Stripe on devices that have them), plus Pix or
      boleto when enabled in the Stripe account; recurring by card. The buyer returns to the
      product `url`. The owner adds the `checkout.session.*` events to the Stripe webhook
      endpoint (the gateway screen lists them).
      A plan can override the product account (e.g. yearly by Pix on Woovi, monthly by card on
      Stripe).
+   - **Card and wallets next to Pix**: when the product default is a Pix gateway and the owner
+     wants card, Apple Pay and Google Pay, `set_product_card_gateway({ productId,
+     gatewayAccountId })` with the Stripe account. The product then shows two buttons: Pix
+     (`method: "pix"`, inline) and card/wallets (`method: "card"`, redirect to `checkout_url`).
 3. No suitable account → the owner creates it in the Central app (keys are secrets: never through
    you). Use a **sandbox** account while developing.
 

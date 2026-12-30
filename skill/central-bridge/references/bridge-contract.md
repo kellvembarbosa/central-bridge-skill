@@ -252,7 +252,7 @@ Tela do produto → **Checkout e planos**:
 - **Conta que cobra (padrão)**: conta de gateway da Central que cria as
   cobranças (hoje Woovi, Appmax, Asaas e Stripe; qualquer conector com `createCharge` entra).
   Na Stripe a cobrança é uma Checkout Session hospedada (`checkout_url`, sem
-  `pix` inline): o comprador paga na página da Stripe (cartão, Pix ou boleto,
+  `pix` inline): o comprador paga na página da Stripe (cartão com Apple Pay e Google Pay, Pix ou boleto,
   conforme ativos na conta) e volta para a URL do produto. Cadastre no
   endpoint da Stripe os eventos `checkout.session.*` além dos de cobrança e
   assinatura.
@@ -261,6 +261,14 @@ Tela do produto → **Checkout e planos**:
   esses dois, viram um link de pagamento hospedado (`checkout_url`, mínimo
   R$ 5,00). A página da Appmax não volta sozinha para o produto: mantenha a tela
   de retorno consultando `GET /api/v1/payments/{id}`.
+- **Conta do cartão e carteiras** (opcional): outra conta para as cobranças
+  com `method: "card"`. Serve ao produto que vende Pix por um gateway (Woovi)
+  e quer cartão, **Apple Pay e Google Pay** por outro (Stripe: a página
+  hospedada mostra as carteiras sozinha, no aparelho que as tem, quando estão
+  ligadas na conta). Vale para o plano sem gateway próprio e na moeda que a
+  conta cobra; o resto continua na conta padrão. O produto mostra dois botões:
+  Pix (`method: "pix"`) e cartão/carteiras (`method: "card"` → redireciona
+  para `checkout_url`).
 - **Planos**: slug, nome, preço em centavos (com preço riscado opcional),
   selo, benefícios, ordem, à venda ou não, e **gateway próprio** opcional
   (ex.: Pix avulso na Woovi e assinatura no cartão pelo Asaas).
@@ -270,7 +278,8 @@ Tela do produto → **Checkout e planos**:
   ex. Asaas ou Stripe no cartão; a Woovi e a Appmax só fazem avulso).
 
 O mesmo pode ser feito pelo MCP (`create_product_plan`,
-`set_product_checkout_gateway`, `list_checkout_payments`…).
+`set_product_checkout_gateway`, `set_product_card_gateway`,
+`list_checkout_payments`…).
 
 ### 10.2 Rotas na Central (assinadas como §9)
 

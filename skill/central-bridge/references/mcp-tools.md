@@ -19,6 +19,7 @@ Writes (✎) need the owner's confirmation with the exact values first.
 | 6 | `list_connections`, `get_gateway_event_health` | gateway accounts and webhook health |
 | 6 | ✎ `create_gateway_link`, `delete_gateway_link` | attribute an account's charges to the product (`exclusive`, `ask_product`, `match_app_id`, `match_price`) |
 | 6 | ✎ `set_product_checkout_gateway` | account (Central keys) that creates charges; `null` turns checkout off |
+| 6 | ✎ `set_product_card_gateway` | account for `method: card` charges (card, Apple Pay, Google Pay), when Pix goes through another one; `null` = the checkout account |
 | 6 | `list_product_plans` / ✎ `create_product_plan`, `update_product_plan`, `delete_product_plan` | plans sold by the product (prefer `active=false` to delete) |
 | 6 | `get_payment_notices` / ✎ `update_payment_notices` / `list_payment_notices` | Pix, reminders and receipt messages; channel `email` or `bridge` |
 | 6 | ✎ `migrate_product_subscriptions` | bring existing subscribers (`apply: false` = preview, always first) |
