@@ -21,7 +21,7 @@ server was added, usually `mcp__gestao__…`).
    product's record. It has the exact package versions, install commands, env var names,
    required capabilities and checklists for this stack. Always prefer it.
 2. `references/bridge-contract.md`: the wire contract (signature, errors, routes, shapes,
-   checkout §10). Bundled with this skill; the briefing wins if they disagree (the skill may be
+   checkout §10, short links §11). Bundled with this skill; the briefing wins if they disagree (the skill may be
    older — run the update check below).
 3. The installed package README (`node_modules/@central/bridge-*/README.md` or
    `vendor/central/bridge-laravel/README.md`).

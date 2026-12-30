@@ -17,8 +17,8 @@ O contrato é compatível no fio com o `applu/central-bridge` 1.x do applu-gesto
 produto que já usa aquele pacote fala com esta Central sem mudar nada.
 
 A mesma assinatura serve no sentido contrário (produto → Central) para a **API
-de faturação** (§9) e o **checkout da Central** (§10), e os pacotes trazem esse
-cliente (`CentralClient`).
+de faturação** (§9), o **checkout da Central** (§10) e os **links curtos** (§11),
+e os pacotes trazem esse cliente (`CentralClient`).
 
 **A Central é dona do checkout, dos pagamentos e do prazo de acesso** (§10): o
 produto não guarda chave de gateway nenhuma e não faz conta de data. Ele lê os
@@ -171,6 +171,22 @@ Usuário inexistente → 404 `not_found`.
 `status` de assinatura: `trialing, active, past_due, canceled, expired, paused`.
 `q` com no máximo 191 caracteres; `page` ≥ 1.
 
+**`{id}` de pagamento**, nas rotas `payments/{provider}/{id}/…` e em
+`InvoiceDelivery.payment_id`:
+
+| Pagamento | Id |
+| --- | --- |
+| Criado pelo checkout da Central (§10) | o uuid que o produto recebeu (`PaymentRecord.id`), em qualquer gateway |
+| Cobrança criada fora do checkout | o id do gateway (`ch_…`, `pay_…`) |
+| Renovação de uma assinatura | o id do gateway da cobrança nova, também quando a assinatura nasceu no checkout |
+
+`{provider}` é sempre o gateway que cobrou (`woovi`, `stripe`…). A Central não
+pergunta `owner` de cobrança do checkout dela: já sabe o produto e o
+`product_user_ref`. `InvoiceDelivery.payment_id` repete o id usado no
+`invoice-request` daquela nota; prefira localizar o pagamento por `request_ref`.
+A pergunta pode chegar antes do aviso `payment.paid`: responda pelo pedido de
+nota do comprador, sem exigir que o pagamento já conste pago no produto.
+
 ### Formas (snake_case no fio)
 
 ```
@@ -199,6 +215,9 @@ timestamp, body, now, signature, expect` (`valid`, `timestamp_skew`,
   `payment_parsed`), um `Plan` (`plan_wire` → `plan_parsed`) e o
   `PaymentNotice` (`notice_wire`/`reminder_wire` → `*_parsed`,
   `invalid_notices`).
+- `packages/bridge-test-vectors/short_link.json`: entrada camelCase do cliente →
+  corpo no fio (`create_*`, `update_*`) e `ShortLink` no fio → forma camelCase
+  (`link_wire` → `link_parsed`), §11.
 
 ## 9. API de faturação (produto → Central)
 
@@ -414,3 +433,57 @@ Falhou: tenta de novo em 1, 3, 10 e 30 min (5 tentativas; mensagem atrasada
 não serve) e alerta no painel na última. Um aviso que deixou de valer
 (cobrança paga, vencida ou substituída; avisos desligados) é descartado
 (`skipped`) em vez de enviado. Rotina: `payments:notices` (a cada 1 min).
+
+## 11. Links curtos (produto → Central)
+
+O produto cria links curtos personalizados no domínio da empresa, com um destino
+para cada aparelho. A chave do servidor de links fica só na Central. Rotas
+assinadas como §9; chame sempre do **servidor** do produto, nunca do app ou da
+página.
+
+| Método | Rota                       |                                                                                                                       |
+| ------ | -------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| POST   | `/api/v1/short-links`      | cria; exige `X-Idempotency-Key` → 201 `{data: ShortLink}`                                                              |
+| GET    | `/api/v1/short-links`      | lista os links do produto (`?page=&product_user_ref=`), 25 por página, do mais novo ao mais antigo → `{data, meta}`    |
+| GET    | `/api/v1/short-links/{id}` | um link com os cliques lidos na hora → `{data: ShortLink + {stats_at, periods}}`                                       |
+| PATCH  | `/api/v1/short-links/{id}` | muda só o que for enviado → `{data: ShortLink}`                                                                        |
+| DELETE | `/api/v1/short-links/{id}` | apaga o link e os cliques; para de funcionar na hora → `{data: {id, deleted: true}}`                                   |
+
+Corpo do `POST`:
+
+```
+{target: "https://…", android_target?, ios_target?, address?, domain?, description?,
+ password?, expires_at?, product_user_ref?: "<id do usuário no produto>"}
+```
+
+- `target` vale para todos. Android abre `android_target` e iPhone/iPad abrem
+  `ios_target`, quando existem. Aceitam `https://` e endereços de app
+  (`market://`, `itms-apps://`…); `javascript:`, `data:` e parecidos são recusados.
+- `address` é o final do link: letras, números, `-` e `_`, até 64. Sem ele, a
+  Central inventa um. Se o link expõe algo de uma pessoa, não use um final fácil
+  de adivinhar.
+- `domain`: um dos domínios cadastrados na Central. Sem ele, vale o padrão.
+- `expires_at` (ISO 8601 com fuso, pelo menos 1 minuto à frente): o link é apagado
+  nessa hora e sai da lista.
+- `PATCH` aceita os mesmos campos, menos `domain` e `product_user_ref`. `null` em
+  `android_target`, `ios_target` ou `password` **tira** o valor; `address`,
+  `description` e `expires_at` se trocam, não se apagam. `PATCH` e `DELETE` não
+  levam chave de idempotência: repetir dá no mesmo.
+- Mesma chave + mesmo corpo → mesmo link (200, `X-Idempotency-Replayed: true`);
+  outro corpo → 409 `idempotency_conflict`.
+- `clicks` na lista pode ter até 15 minutos. O detalhe lê na hora.
+- O produto só enxerga os próprios links. Na Central eles aparecem em **Produtos →
+  Links curtos**, com o nome do produto.
+
+```
+ShortLink {id (uuid), link, address, domain|null, target, android_target|null, ios_target|null,
+           description|null, clicks, has_password, blocked, expires_at|null,
+           product_user_ref|null, created_at}
+periods   {day, week, month, year: {clicks, series: [{at, clicks}],
+           browsers, systems, countries, referrers: [{key, clicks}]}}
+```
+
+Erros: 422 `validation_failed` (com `fields`), 409 `address_taken` (final já
+usado: peça outro), 404 `not_found` (não existe ou é de outro produto), 502
+`links_error` (tente de novo) e 503 `links_unavailable` (a Central está sem
+servidor de links).
