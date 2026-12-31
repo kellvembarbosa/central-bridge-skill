@@ -313,7 +313,8 @@ true`); outro corpo → 409 `idempotency_conflict`.
 ```
 Plan          {slug, name, description, interval: "day"|"week"|"month"|"year"|"lifetime",
                interval_count, recurring, amount_cents, original_amount_cents|null,
-               currency: "BRL"|"USD"|"EUR", badge|null, features: string[], sort_order}
+               currency (ISO 4217), badge|null, features: string[], sort_order,
+               group: {slug, name}|null}
 PaymentRecord {id (uuid), status: "pending"|"paid"|"expired"|"refunded"|"failed",
                plan: {slug, name, interval, interval_count, recurring},
                amount_cents, refunded_cents, currency, method: "pix"|"card"|"boleto"|"other",
@@ -330,8 +331,12 @@ PaymentEvent  {id: "evt_…", type, occurred_at, payment: PaymentRecord,
 (Appmax): use direto no `<img>` e não grave em coluna curta.
 
 `currency` do plano é a moeda da cobrança (`PaymentRecord.currency` igual).
-`USD`/`EUR` só com gateway que cobra nela (Stripe); Woovi, Appmax e Asaas cobram só
+Moeda diferente de `BRL` só com gateway que cobra nela (Stripe); Woovi, Appmax e Asaas cobram só
 `BRL`, e Pix só existe em `BRL`. O produto formata o preço pela moeda.
+
+`group` do plano reúne os que entregam a mesma coisa em outro preço, moeda ou
+período; `null` = sem grupo. Produto que vende coisas diferentes guarda um prazo
+de acesso **por grupo** (§10.5).
 
 `type`: `payment.paid` (grave o acesso até `payment.access_until`),
 `payment.refunded` (estorno total ou chargeback: revogue), `payment.expired`
@@ -373,6 +378,8 @@ a data (`null` = vitalício ou ainda não pago).
   (`product_user_ref`) ainda tem período pago em curso **de qualquer plano** do
   produto (também um importado por §10.6), o novo período começa no fim dele:
   trocar de plano (Pix → cartão, mensal → anual) não perde os dias restantes.
+  Exceção: planos de **grupos diferentes** entregam coisas diferentes, e os dias
+  de um não somam no outro. Plano sem grupo soma com qualquer um.
 - **Plano recorrente**: o período do gateway, quando ele já passou da cobrança;
   senão vencimento da cobrança + período do plano (o webhook de pagamento do
   Asaas chega sem a assinatura atualizada).

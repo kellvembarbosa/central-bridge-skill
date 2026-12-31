@@ -47,6 +47,10 @@ today Stripe; Woovi/Appmax/Asaas and Pix are BRL only), optional `original_amoun
 Asaas or Stripe; Woovi and Appmax are one-off only), optional per-plan gateway account.
 `list_product_plans` first; then `create_product_plan` / `update_product_plan`.
 
+A product that sells different things (e.g. two reports) puts the plans of each one in a **group**
+(`create_product_plan_group`, then `groupId` in the plan). Days left add up only inside a group, so the
+product keeps one access deadline **per group** (`group.slug` of the plan), not one per user.
+
 Product side: read plans with `GET /api/v1/plans` (never hard-code prices; format each price by its plan `currency`, never a fixed `R$`), keep plan slugs
 in code only as identifiers.
 

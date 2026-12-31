@@ -21,6 +21,7 @@ Writes (✎) need the owner's confirmation with the exact values first.
 | 6 | ✎ `set_product_checkout_gateway` | account (Central keys) that creates charges; `null` turns checkout off |
 | 6 | ✎ `set_product_card_gateway` | account for `method: card` charges (card, Apple Pay, Google Pay), when Pix goes through another one; `null` = the checkout account |
 | 6 | `list_product_plans` / ✎ `create_product_plan`, `update_product_plan`, `delete_product_plan` | plans sold by the product (prefer `active=false` to delete) |
+| 6 | `list_product_plan_groups` / ✎ `create_product_plan_group`, `update_product_plan_group`, `delete_product_plan_group` | groups of plans that deliver the same thing; a plan enters one with `groupId` |
 | 6 | `get_payment_notices` / ✎ `update_payment_notices` / `list_payment_notices` | Pix, reminders and receipt messages; channel `email` or `bridge` |
 | 6 | ✎ `migrate_product_subscriptions` | bring existing subscribers (`apply: false` = preview, always first) |
 | 6,9 | `list_checkout_payments` | charges created for the product + delivery status of each event |
